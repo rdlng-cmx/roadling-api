@@ -29,15 +29,15 @@ interface GlyphData<N extends string> {
     glyph: N | undefined,
 }
 type Polyglyph<N extends GlyphData<string>> = ReadonlyMap<string, N>
-
+type Alt = string|{glyph: string, extend: [number, number]}
 interface ConsonantData extends GlyphData<string> {
     hook: "top" | "bottom" | boolean,
     extend?: [number, number],
     except?: ConsonantExcept[],
     alts?: {
-        open?: string
-        "hook-top"?: string
-        "hook-bottom"?: string
+        open?: Alt
+        "hook-top"?: Alt
+        "hook-bottom"?: Alt
     },
     spacing?: Partial<Record<string, [number, number]>>
 }
@@ -92,7 +92,10 @@ export class Fale extends Character {
                         0,
                         2
                     ],
-                    hook: "bottom"
+                    hook: "bottom",
+                    except: [
+
+                    ]
                 }],
                 ["old", {
                     glyph: "b-old",
@@ -389,7 +392,7 @@ export class Fale extends Character {
                 ],
                 alts: {
                     open: "l-open",
-                    "hook-bottom": "l-open"
+                    "hook-bottom": {glyph: "l-open", extend: [0,0]}
                 },
                 except: [
                     {
@@ -690,7 +693,7 @@ export class Fale extends Character {
         if (!onset || !coda) return;
         const space = this.onsetGlyph.bbox().width + 2
         const except = onset.except?.find(data => data.glyph === coda.glyph)
-        const extension: [number, number] = (except as unknown as {
+        let extension: [number, number] = (except as unknown as {
             extend?: [number, number]
         })?.extend ?? this.extension
         if (except?.use) this.onsetGlyph = except.use
@@ -704,11 +707,15 @@ export class Fale extends Character {
             const codaHookAlt = "hook-" + hook as "hook-top" | "hook-bottom"
             const onsetHookAlt = "hook-" + coda.hook as "hook-top" | "hook-bottom"
             if (coda.alts?.[codaHookAlt]) {
-                this.codaGlyph = coda.alts[codaHookAlt]
+                const alt = coda.alts[codaHookAlt]
+                this.codaGlyph = typeof alt === "string" ? alt : alt.glyph
+                if (typeof alt !== "string") extension = alt.extend
             }
             else if (onset.alts?.[onsetHookAlt]) {
-                this.onsetGlyph = onset.alts[onsetHookAlt]
+                const alt = onset.alts[onsetHookAlt]
+                this.onsetGlyph =  typeof alt === "string" ? alt : alt.glyph
                 hook = coda.hook as "top" | "bottom"
+                if (typeof alt !== "string") extension = alt.extend
             }
         }
 
@@ -740,7 +747,7 @@ export class Fale extends Character {
     }
     private readonly writeOpenSyllable = () => {
         const onset = this.consonants[0]!
-        if (onset.alts?.open) this.onsetGlyph = onset.alts.open
+        if (onset.alts?.open) this.onsetGlyph = typeof onset.alts.open === "string" ? onset.alts.open : onset.alts.open.glyph
         if (this.options.flip) this.onsetGlyph.flip('x')
     }
     private readonly writeExtension = (elements: [Element, Element], y: "top" | "bottom" = "top", extension: [number, number] = this.extension) => {
