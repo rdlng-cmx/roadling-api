@@ -53,7 +53,7 @@ class Line implements Iterator<number | null> {
     private _done: boolean = false
     get done() { return this._done }
 
-    constructor(private spacing: number = 2, private margin: number = Infinity) {
+    constructor(private y = 0, private spacing: number = 2, private margin: number = Infinity) {
     }
     public readonly words: Character[] = []
     get height() {
@@ -61,9 +61,10 @@ class Line implements Iterator<number | null> {
             return current > max ? current : max;
         })
     }
-    align() {
+    align(num: number) {
         for (const word of this.words) {
-            word.character.y(this.height - word.character.bbox().height)
+            word.character.y(this.y + (this.height - word.character.bbox().height))
+            
         }
     }
     next(character: Character): IteratorResult<number | null> {
@@ -73,13 +74,14 @@ class Line implements Iterator<number | null> {
             return { value: null, done: true }
         }
         this.words.unshift(character)
-        this.align()
+        this.align(7)
+
         this.at = character.character.bbox().x2 + this.spacing
         return { value: this.at, done: false }
     }
 }
 class Text implements Iterator<[number, number]> {
-    public currentLine: Line | null = null
+    public currentLine!: Line
     constructor(private svg: Svg, private options: {
         stroke?: string
         girth?: number
@@ -92,6 +94,7 @@ class Text implements Iterator<[number, number]> {
             linecap: "round",
             linejoin: "round"
         })
+        this.newLine()
     }
     dan = (num: `${number}`) => {
         return new Dan(this.group, num)
@@ -102,8 +105,13 @@ class Text implements Iterator<[number, number]> {
     moja = (moja: string) => {
         return new Moja(this.group, moja)
     }
+    newLine = () => {
+        if (this.currentLine) this._y += this.currentLine.height + 2
+        this._x = 0
+        this.currentLine = new Line(this._y, (this.options.girth ?? 1) + (this.options.spacing ?? 0.5))
+    }
     next(character: Character): IteratorResult<[number, number]> {
-        if (!this.currentLine || this.currentLine.done) this.currentLine = new Line((this.options.girth ?? 1) + (this.options.spacing ?? 0.5))
+        if (!this.currentLine || this.currentLine.done) this.newLine()
         let extraSpace = 0
         if (character instanceof Fale
             && character.diacritics[0]
@@ -129,8 +137,8 @@ class Text implements Iterator<[number, number]> {
             const moja = this.currentLine.words[0] as Moja
             extraSpace = (this.options.girth ?? 1) * (Moja.data[moja.name]?.spacing[1] ?? 0)
         }
-        character.character.move(this._x + extraSpace, 0)
-
+        console.log(this.currentLine.words.length)
+        character.character.move(this._x + extraSpace, this._y)
         const result = this.currentLine.next(character)
 
 
@@ -216,23 +224,29 @@ const router = new Router()
         if (bang) text.next(text.moja("!bang-onset"))
         let newWord = true
         for (const [index, syllable] of syllables.entries()) {
+            if (syllable === "") {
+                text.newLine()
+                newWord = true
+                stress = Infinity
+                continue;
+            }
             const characterClass: keyof Text = Fale.validate(syllable) ? "fale" : Moja.validate(syllable) ? "moja" : "dan"
             if (characterClass === "fale") {
                 faleOptions.flip = (syllables.length > 1 && index === syllables.length - 1) || (index > stress && !syllable.includes('*') && !newWord)
                 const fale = text.fale(syllable, faleOptions)
                 if (fale.attributes.has("invalid")) continue;
-                if (fale.attributes.has("stress")) stress = index
+                if (fale.attributes.has("stress") || fale.attributes.has("inflector")) stress = index
                 text.next(fale)
                 newWord = false
             }
             if (characterClass === "moja") {
                 text.next(text.moja(syllable))
                 newWord = true
+                stress = Infinity
             }
             if (characterClass === "dan") {
                 console.log(syllable)
                 text.next(text.dan(syllable as `${number}`))
-                
             }
         }
         if (bang) text.next(text.moja("!bang"))
@@ -248,7 +262,6 @@ const router = new Router()
         })
         const { x, y, width: contentWidth, height: contentHeight } = content.group().add(text.group).bbox()
         content.viewbox({ x: x - girth / 2, y: y - girth / 2, width: contentWidth + girth * 2, height: contentHeight + girth })
-        console.log(content.viewbox())
         content.attr("height", height)
         content.attr("preserveAspectRatio", "xMinYMin meet")
         if (crisp) content.attr("shape-rendering", "crispEdges")
@@ -262,7 +275,7 @@ const router = new Router()
         const { napa, suffix } = ctx.request.body as unknown as {napa: Napa, suffix: Napa}
         const word = new Word(napa)
         if (suffix) word.suffix(suffix)
-        ctx.body = word.forms
+        ctx.body = word.get("active verb")
         await next();
     })
 

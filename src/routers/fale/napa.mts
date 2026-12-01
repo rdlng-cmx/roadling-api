@@ -19,6 +19,16 @@ const mark = (form: string[], marks: Mark[]) => form.map((syllable, index) => {
     else syllable = marks[index] + syllable
     return syllable
 })
+class Suffixes extends Map<string[], Transformer> {
+    get(key: string[]) {
+        return this.entries().map((value: [any, Transformer]) => {
+            value[0] = JSON.stringify(value[0])
+            return value as [string, Transformer]
+        }
+        ).find(value => value[0] === JSON.stringify(key))
+        ?.[1]
+    }
+}
 
 export class Word {
     static negotiate = (tuple: [string[], string[]], prefix: boolean = false): string[] => {
@@ -69,13 +79,27 @@ export class Word {
         }
     }
     static transformers: { [key: string]: Transformer } = {
+        toVolitive: {
+            transform: (form) => {
+                if (form.length === 3) form = mark(form, [".","*","."])
+                if (form.length === 4) {
+                    form = mark(form, ["^",".","*","."])
+                    const extension = !Fale.consonants.includes(form[1][1] as Consonant)
+                    if (!extension) return form
+                    const firstVowel = form[0][2]
+                    const secondVowel = form[1][1]
+                    console.log(firstVowel, secondVowel)
+                }
+                return form
+            }
+        },
         apocopes: {
             transform: (form) => {
                 let firstSyllable = form.at(0)
                 let secondSyllable = form.at(1)
                 let lastSyllable = form.at(-1)
                 let secondToLastSyllable = form.at(-2)
-                const firstVowel = Fale.vowels.includes(secondSyllable?.[1] as Vowel) ? secondSyllable?.[1] as string :
+                const firstVowel = Fale.vowels.includes(secondSyllable?.[1] as Vowel) ? secondSyllable?.[1] as string:
                 secondSyllable?.[1] === "w" || secondSyllable?.[1] === "y" ? secondSyllable?.[1] as string : firstSyllable?.at(-1) as string
                 const lastVowel = lastSyllable?.at(-1)
                 const clipReqs = [
@@ -232,10 +256,10 @@ export class Word {
                         form[index] = stressed.slice(0, position) + "w" + stressed.slice(position);
                         return form
                     }
-                    if (extended && backVowels.includes(form[index+2]?.[2] as Vowel) && startsWithConsonant && stressed[2] !== "u") {
-                        form[index+1] = afterStressed + "w"
-                        return form
-                    }
+                    // if (extended && backVowels.includes(form[index+2]?.[2] as Vowel) && startsWithConsonant && stressed[2] !== "u") {
+                    //     form[index+1] = afterStressed + "w"
+                    //     return form
+                    // }
                     if (!afterStressed) return;
                     if ((coronals.includes(afterStressed[1] as Consonant) ||(afterStressed[2] === "i" && stressed[2] !== "i")) && startsWithConsonant) {
                         const lastPhoneme = stressed[stressed.length - 1]
@@ -257,7 +281,9 @@ export class Word {
 
     }
     prefixes: string[] = []
-    suffixes: string[] = []
+    static suffixes = new Suffixes([
+    [["so"], Word.transformers.toVolitive]
+])
     private transformWith = (transformers: ((keyof (typeof Word)["transformers"] & string)|null|((form: string[]) => string[]))[]) => () => {
         const pause = transformers.findIndex(transformer => transformer === null)
         const preTransformers = pause < 0 ? transformers : transformers.slice(0, pause)
@@ -271,6 +297,7 @@ export class Word {
         }
         const recursive = (kinapa: any[]) => {
             if (kinapa === null) kinapa = napa
+            console.log(kinapa)
             const [first, second] = [
                 !kinapa[0] ? napa :
                     Array.isArray(kinapa[0]) && Array.isArray(kinapa[0][0]) ? recursive(kinapa[0] as string[]) as string[] :
@@ -278,7 +305,8 @@ export class Word {
                 Array.isArray(kinapa[1]) && Array.isArray(kinapa[1][0]) ? recursive(kinapa[1] as string[]) as string[] :
                     kinapa[1]
             ] as [string[], string[]]
-            return second ? Word.negotiate([first, second]) : [first]
+            console.log(first)
+            return second ? Word.suffixes.get(second)?.transform([...first, ...second]) ?? Word.negotiate([first, second]) : [first]
         }
         let word = this.kinapa !== null ? recursive(this.kinapa).flat() : napa
         if (postTransformers) for (const key of postTransformers) {
@@ -318,11 +346,11 @@ export class Word {
         active and passive forms are especially relevant in the templar dialects, especially when pronouns are dropped.
         */
 
-        "active/present verb": this.transformWith(["toAbsolutive", "toActiveVoice", "toSimpleVerb"]),
+        "active verb": this.transformWith(["toAbsolutive", "toActiveVoice", "toSimpleVerb"]),
         "passive verb": this.transformWith(["toAbsolutive", "toPassiveVoice", "toSimpleVerb"]),
 
         "passive infinitive": this.transformWith(["toAbsolutive", "toPassiveVoice"]),
-        "active infinitive": this.transformWith(["toAbsolutive", null, "toActiveVoice"]),
+        "active infinitive": this.transformWith(["toAbsolutive", "toActiveVoice"]),
 
         "construct state": this.transformWith(["toErgative", null, "toConstructState"]),
         "agent": this.transformWith(["toAbsolutive", "toAgent"])
@@ -350,4 +378,4 @@ export class Word {
     }
     get = (key: string) => Word.print(this._forms[key as keyof typeof this._forms]())
 }
-console.log(new Word(["sa", "bu"]).get("active infinitive"))
+console.log(new Word(["sa", "bu"]).get("active verb"))

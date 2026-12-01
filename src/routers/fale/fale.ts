@@ -241,6 +241,10 @@ export class Fale extends Character {
                     {
                         glyph: "k",
                         hook: "bottom"
+                    },
+                    {
+                        glyph: "s",
+                        hook: "bottom"
                     }
                 ]
             }], ["old", {
@@ -378,13 +382,14 @@ export class Fale extends Character {
             }]]),
             l: new Map([["", {
                 glyph: "l",
-                hook: true,
+                hook: "top",
                 extend: [
                     4,
                     4
                 ],
                 alts: {
-                    open: "l-open"
+                    open: "l-open",
+                    "hook-bottom": "l-open"
                 },
                 except: [
                     {
@@ -491,6 +496,7 @@ export class Fale extends Character {
         ".CVG",
         "-N",
         "-GV",
+        "-GN",
         "-VG",
         "-VC",
         "-NC",
@@ -645,7 +651,6 @@ export class Fale extends Character {
         if (attributes.has("invalid")) return;
         const showVowel = options.vowel ?? (attributes.has("stress") || attributes.has("inflector"))
         this.setData(_syllable)
-        console.log("set onset", this.onsetAlt)
 
         const { writeOpenInflector, writeClosedInflector, writeClosedSyllable, writeStressedOpenSyllable, writeOpenSyllable, writeVowel, writeDiacritics } = this
         if (attributes.has("inflector")) if (attributes.has("closed")) writeClosedInflector(); else;
@@ -665,7 +670,7 @@ export class Fale extends Character {
         const nullData =  this.getData("punctuation", whichNull)
         const nullGlyph = this.grab(nullData.glyph!)
         if (this.options.flip) nullGlyph.flip('x')
-        this.writeDiacritics([nullGlyph])
+        if (whichNull === "null") this.writeDiacritics([nullGlyph]); else this.diacritics[0]?.element.remove()
         return nullGlyph
     }
     private readonly writeClosedInflector = () => {
@@ -729,7 +734,6 @@ export class Fale extends Character {
         if (diacriticHasHook) diacritic2?.element.remove()
         let diacriticOpen = diacritic2 && diacriticHasHook ? "-" + diacritic2.glyph : ""
         const punctuationName = "open-" + y + diacriticOpen
-        console.log(this.getData("punctuation", punctuationName))
         const open = this.grab(this.getData("punctuation", punctuationName).glyph ?? punctuationName)
         open.move(element.bbox().width, hook === "top" ? 0 : element.bbox().height - open.bbox().height).flip('x')
         this.writeExtension([onset.element, open], y, exceptOpen?.extend ?? this.extension)
@@ -754,19 +758,18 @@ export class Fale extends Character {
         if (!vowel) return;
         const { width: glyphWidth, x: glyphX, y: glyphY } = glyph.bbox()
         const { width: vowelWidth, height: vowelHeight } = vowel.bbox()
-        vowel.move(glyphX + glyphWidth / 2 - vowelWidth / 2 + (glyphWidth < 3 && !coda ? 1 : 0), glyphY - (girth + spacing) - vowelHeight)
+        vowel.move(glyphX + glyphWidth / 2 - vowelWidth / 2 + (glyphWidth < 3 && coda ? 1 : 0), glyphY - (girth + spacing) - vowelHeight)
     }
     private readonly writeDiacritics = (glyphs: [Element, Element?]) => {
         const [onset, coda = onset] = glyphs
         const { x: onsetX, y: onsetY } = onset.bbox()
         const { x2: codaX2, y: codaY } = coda.bbox()
         const [diacritic1, diacritic2] = this.diacritics
-        const defaultSpace = [(this.options.girth ?? 1) / 2, 0]
-        const space1 = diacritic1?.space ?? defaultSpace
-        const space2 = diacritic2?.space ?? defaultSpace
+        const defaultSpace = [(this.options.girth ?? 1), 0]
+        const space1 = (diacritic1?.space ?? defaultSpace).map(space => space * (this.options.spacing ?? 0.5))
+        const space2 = (diacritic2?.space ?? defaultSpace).map(space => space * (this.options.spacing ?? 0.5))
         const customSpacing1 = (
             this.onsetAlt?.spacing?.["diacritic-1"]?.[this.options.flip ? 1 : 0]) ?? 0
-        console.log(customSpacing1)
         diacritic1?.element.move(onsetX - space1[0] - diacritic1.element.bbox().width - (this.options.girth ?? 0) - customSpacing1, onsetY - space1[1])
         diacritic2?.element.move(codaX2 + space2[0] + (this.options.girth ?? 0), codaY - space2[1]).flip('x')
     }
@@ -774,8 +777,11 @@ export class Fale extends Character {
 
 export class Moja extends Character {
     static data = {
+        "ha": {
+            spacing: [2, 2]
+        },
         "loa2": {
-            spacing: [4, 4]
+            spacing: [2, 2]
         },
         "connector": {
             spacing: [0.5, 0.5]
@@ -824,7 +830,6 @@ export class Dan extends Character {
         for (const index in toArray) {
             if (parseInt(index) % 3 === 2) toArray[index] += ","
         }
-        console.log(toArray.join(""))
        return toArray.join("").split(",").map(place => place.split("").reverse().join("")).filter(Boolean).map(place =>  place.padStart(3, "0"))
     }
     prefix = "dan"
