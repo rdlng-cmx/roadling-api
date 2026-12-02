@@ -238,15 +238,18 @@ const router = new Router()
                 if (fale.attributes.has("stress") || fale.attributes.has("inflector")) stress = index
                 text.next(fale)
                 newWord = false
+                continue;
             }
             if (characterClass === "moja") {
                 text.next(text.moja(syllable))
                 newWord = true
                 stress = Infinity
+                continue;
             }
             if (characterClass === "dan") {
                 console.log(syllable)
                 text.next(text.dan(syllable as `${number}`))
+                continue;
             }
         }
         if (bang) text.next(text.moja("!bang"))

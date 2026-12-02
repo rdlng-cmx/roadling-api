@@ -171,15 +171,21 @@ export class Fale extends Character {
             r: new Map([
                 ["", {
                     glyph: "r",
-                    hook: true,
+                    hook: "top",
                     extend: [
                         4,
                         4
                     ],
                     alts: {
                         open: "r-open",
+                        "hook-bottom": {glyph: "r-open", extend: [0,0]}
                     },
                     except: [
+                        {
+                            glyph: "open",
+                            hook: "top",
+                            extend: [4,0]
+                        },
                         {
                             glyph: "g",
                             hook: "bottom",
@@ -375,7 +381,13 @@ export class Fale extends Character {
                 hook: true,
                 alts: {
                     open: "m-open"
-                }
+                },
+                except: [
+                    {
+                        glyph: "open",
+                        hook: "top"
+                    }
+                ]
             }], ["old", {
                 glyph: "m-old",
                 hook: "bottom",
@@ -395,12 +407,6 @@ export class Fale extends Character {
                     "hook-bottom": {glyph: "l-open", extend: [0,0]}
                 },
                 except: [
-                    {
-                        glyph: "open",
-                        hook: "bottom",
-                        use: "l-open",
-                        extend: [0, 0]
-                    },
                     {
                         glyph: "b",
                         hook: "bottom",
@@ -677,13 +683,19 @@ export class Fale extends Character {
         return nullGlyph
     }
     private readonly writeClosedInflector = () => {
-        const { hook, element } = this.coda!
+        const coda = this.coda!
+        const except = coda.except?.find(data => data.glyph === coda.glyph)
+        
+        const goBy = except ?? this.coda!
+        let hook: "top" | "bottom" | false = goBy.hook === true ? coda?.hook === true ? "top" : coda?.hook : goBy.hook === false ? false : goBy.hook
         const y = (hook === "top") ? "top" : "bottom"
         const [diacritic1] = this.diacritics
         diacritic1?.element.remove()
         let diacriticOpen = diacritic1 ? "-" + diacritic1.glyph : ""
         const punctuationName = "open-" + y + diacriticOpen
         const open = this.grab(this.getData("punctuation", punctuationName).glyph ?? punctuationName)
+
+        const { element } = coda
         element.move(open.bbox().width, y === "top" ? 0 : open.bbox().height - element.bbox().height).flip('x')
         this.writeExtension([open, element], y)
     }
